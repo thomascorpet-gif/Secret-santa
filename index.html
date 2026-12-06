@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joyeux Secret Santa ! 🎄</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin: 20px auto;
+            max-width: 450px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+            z-index: 2;
+        }
+
+        h1 { font-size: 1.8rem; margin-bottom: 10px; }
+        h2 { font-size: 1.3rem; color: #ffeaa7; margin-top: 0; }
+
+        button {
+            background-color: #ff4757;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 0.98rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 8px 5px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.15s, background-color 0.2s, left 0.14s ease-out, top 0.14s ease-out;
+        }
+
+        button:active { transform: scale(0.95); }
+        .btn-green { background-color: #2ed573; color: #1e272e; }
+        .btn-gold { background-color: #ffa502; color: #2f3542; }
+        .btn-small { padding: 9px 14px; font-size: 0.88rem; }
+
+        /* Zone dédiée où "Oui, grave !" est parfaitement centré et "Non bof" reste enfermé */
+        .trap-arena {
+            height: 165px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.16);
+        }
+
+        #btn-yes {
+            position: absolute;
+            left: 50%;
+            top: 28px;
+            transform: translateX(-50%);
+            z-index: 30;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        #btn-yes:active {
+            transform: translateX(-50%) scale(0.95);
+        }
+
+        #btn-no {
+            position: absolute;
+            left: 50%;
+            top: 94px;
+            transform: translateX(-50%);
+            z-index: 20;
+            user-select: none;
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        select {
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 0.95rem;
+            font-weight: bold;
+            background: rgba(255, 255, 255, 0.92);
+            color: #1e272e;
+            margin: 8px 0 4px;
+            cursor: pointer;
+        }
+
+        .text-box {
+            text-align: left;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 14px;
+            padding: 14px 18px;
+            margin: 14px 0;
+            min-height: 90px;
+            line-height: 1.55;
+        }
+
+        /* Zone du mini-jeu */
+        #game-area {
+            width: 100%;
+            height: 250px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            margin-top: 15px;
+            touch-action: manipulation;
+        }
+
+        .choco-target {
+            position: absolute;
+            font-size: 2.2rem;
+            cursor: pointer;
+            user-select: none;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            from { top: -40px; }
+            to { top: 260px; }
+        }
+
+        .footer-signature {
+            max-width: 450px;
+            margin: 28px auto 14px;
+            padding: 18px 20px;
+            border-radius: 16px;
+            background: rgba(0, 0, 0, 0.22);
+            font-size: 0.98rem;
+            line-height: 1.65;
+            color: #fff8e7;
+            position: relative;
+            z-index: 2;
+        }
+
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: white;
+            font-size: 1em;
+            user-select: none;
+            pointer-events: none;
+            z-index: 999;
+            animation: snowFall linear infinite;
+        }
+
+        @keyframes snowFall {
+            to { transform: translateY(105vh); }
+        }
+
+        /* Petits rennes plus grands, avec des bonds nets et des hauteurs variées */
+.reindeer-move {
+    position: fixed;
+    right: -140px;
+    z-index: 1;
+    pointer-events: none;
+    will-change: transform;
+    animation: moveAcross linear forwards;
+}
+
+.reindeer-hop {
+    font-size: 3rem; /* Plus grand et plus visible */
+    line-height: 1;
+    user-select: none;
+    transform-origin: center bottom;
+    will-change: transform;
+    animation: cleanHop 0.72s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+@keyframes moveAcross {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(calc(-100vw - 220px));
+    }
+}
+
+@keyframes cleanHop {
+    0% {
+        transform: translateY(0px) scaleX(1.06) scaleY(0.92) rotate(0deg);
+    }
+    20% {
+        transform: translateY(-6px) scaleX(0.96) scaleY(1.05) rotate(-7deg);
+    }
+    48% {
+        transform: translateY(-30px) scaleX(0.98) scaleY(1.03) rotate(-10deg);
+    }
+    75% {
+        transform: translateY(-10px) scaleX(1.02) scaleY(0.98) rotate(5deg);
+    }
+    92% {
+        transform: translateY(0px) scaleX(1.08) scaleY(0.90) rotate(0deg);
+    }
+    100% {
+        transform: translateY(0px) scaleX(1.06) scaleY(0.92) rotate(0deg);
+    }
+}
+    </style>
+</head>
+<body>
+
+    <!-- AUDIO DE FOND (Mets ton fichier musique.mp3 dans le même dossier que index.html) -->
+    <audio id="bg-audio" src="musique.mp3" loop preload="auto"></audio>
+
+    <!-- SECTION 1 : ACCUEIL & MUSIQUE -->
+    <div class="card">
+        <h1>🎄 Joyeux Noël <span id="prenom-titre">Emma</span> ! 🍫</h1>
+        <p>Bravo, tu as trouvé le petit bonus caché au fond de la boîte. J'espère que les mendiants te plaisent !</p>
+        <button class="btn-small btn-gold" id="music-btn" onclick="toggleMusic()">🎵 Lancer la musique de Noël</button>
+    </div>
+
+    <!-- SECTION 2 : LE PIÈGE DU BOUTON NON -->
+    <div class="card" id="trap-card">
+        <h2>Question très sérieuse 🧐</h2>
+        <p>Est-ce que ces mendiants sont validés à 100 % ?</p>
+        <div class="trap-arena" id="trap-arena">
+            <button class="btn-green" id="btn-yes" onclick="direOui()">Oui, grave ! 😍</button>
+            <button id="btn-no"
+                    onmouseenter="fuir()"
+                    onpointerdown="fuir()"
+                    ontouchstart="fuir()"
+                    onclick="fuir()">Non bof 🙄</button>
+        </div>
+        <p id="reponse-piege" style="font-weight: bold; color: #7bed9f; min-height: 24px;"></p>
+    </div>
+
+    <!-- SECTION 3 : COMPLIMENTS & ACROSTICHE EMMA -->
+    <div class="card">
+        <h2>Compliments & Acrostiche ✨</h2>
+        <div class="text-box" id="texte-aleatoire">
+            Clique sur un bouton pour découvrir un compliment ou un acrostiche de ton prénom...
+        </div>
+        <button class="btn-gold" onclick="genererCompliment()">🎲 Un compliment</button>
+        <button onclick="genererAcrostiche()">🔤 Acrostiche E-M-M-A</button>
+    </div>
+
+    <!-- SECTION 4 : HOROSCOPE DÉBILE DES COURS -->
+    <div class="card">
+        <h2>Horoscope Absurde des Cours 🔮📚</h2>
+        <p>Avant tout, c'est quoi ton signe astro ? (Genre Poissons ou un autre ?)</p>
+        <select id="signe-astro">
+            <option value="Poissons ♓">Poissons ♓</option>
+            <option value="Bélier ♈">Bélier ♈</option>
+            <option value="Taureau ♉">Taureau ♉</option>
+            <option value="Gémeaux ♊">Gémeaux ♊</option>
+            <option value="Cancer ♋">Cancer ♋</option>
+            <option value="Lion ♌">Lion ♌</option>
+            <option value="Vierge ♍">Vierge ♍</option>
+            <option value="Balance ♎">Balance ♎</option>
+            <option value="Scorpion ♏">Scorpion ♏</option>
+            <option value="Sagittaire ♐">Sagittaire ♐</option>
+            <option value="Capricorne ♑">Capricorne ♑</option>
+            <option value="Verseau ♒">Verseau ♒</option>
+        </select>
+        <div class="text-box" id="horoscope-texte">
+            Choisis ton signe puis clique pour tirer une prédiction scolaire totalement douteuse...
+        </div>
+        <button class="btn-gold" onclick="genererHoroscope()">✨ Tirer mon horoscope</button>
+    </div>
+
+    <!-- SECTION 5 : QUIZ "AS-TU VRAIMENT MÉRITÉ CETTE BOÎTE ?" -->
+    <div class="card">
+        <h2>As-tu vraiment mérité cette boîte ? 🍫⚖️</h2>
+        <p id="quiz-progression" style="font-size: 0.9rem; color: #ffeaa7;">Question 1 / 7</p>
+        <p id="quiz-question" style="font-weight: bold;"></p>
+        <div id="quiz-boutons"></div>
+        <p id="quiz-feedback" style="min-height: 36px; margin-top: 10px; color: #7bed9f;"></p>
+    </div>
+
+    <!-- SECTION 6 : MINI-JEU ATTRAPE LES CHOCOLATS -->
+    <div class="card">
+        <h2>Défi : Attrape les chocolats ! 🍫🏃‍♀️</h2>
+        <p>Clique sur un maximum de chocolats en 15 secondes !</p>
+        <div>Score : <strong id="score">0</strong> | Temps : <strong id="timer">15</strong>s</div>
+        <button id="start-game-btn" class="btn-green" onclick="lancerJeu()">Jouer !</button>
+        <div id="game-area"></div>
+    </div>
+
+    <!-- SIGNATURE FINALE -->
+    <footer class="footer-signature">
+        J'espère que tu as aimé ce cadeau. Joyeux Noël et bonne année.<br>
+        N'hésite pas à me dire si tu as trouvé ce Secret Santa super !<br>
+        <strong>Signé Thomas.</strong> 🎄✨
+    </footer>
+
+    <script>
+        // ==========================================
+        // 👇 ZONE À PERSONNALISER PAR TOI 👇
+        // ==========================================
+
+        const prenom = "Emma";
+
+        const complimentsSpeciaux = [
+            "T'inquiète, tes lunettes te vont vraiment bien, tu devrais les mettre plus souvent ! 👓✨",
+            "Tu as une voix vraiment douce, c'est super agréable de t'écouter.",
+            "Tu as toujours une présence cool et agréable en classe, surtout en Francais. 🌟"
+        ];
+
+        const compliments = [
+            ...complimentsSpeciaux,
+            "T'as un style super sympa sans jamais en faire trop.",
+            "Ton sourire rend direct l'ambiance plus légère.",
+            "T'as vraiment une bonne énergie, ça fait plaisir de te croiser.",
+            "Tu es super sympa et naturelle, rien à redire.",
+            "Tu arrives toujours à garder un côté posé même quand Madame Bard nous fait les analyses linéaires",
+            "Tu mets direct à l'aise autour de toi.",
+            "Franchement, t'es quelqu'un de cool et agréable en cours.",
+            "Tu as une vraie gentillesse qui se voit direct.",
+            "T'est vraiment un fille géniale et tu as beaucoup de chose à vivre encore !",
+            "Tu donnes toujours une vibe positive dans la salle.",
+            
+        ];
+
+        // Acrostiche E-M-M-A : mélange à 50 % entre mots courts et petites phrases
+        const lettresAcrostiche = {
+            E: {
+                courts: ["Élégante", "Énergique", "Épatante", "Enjouée", "Équilibrée"],
+                phrases: ["Est super sympa", "Est toujours cool", "Est pleine d'énergie", "Est hyper agréable"]
+            },
+            M: {
+                courts: ["Magnifique", "Merveilleuse", "Motivée", "Malicieuse", "Mignonne"],
+                phrases: ["Met de l'ambiance", "Marque les esprits", "Motive les troupes", "Mérite bien ces chocolats"]
+            },
+            A: {
+                courts: ["Attentionnée", "Adorable", "Attachante", "Authentique", "Apaisante"],
+                phrases: ["A le sourire", "A une voix douce", "A la bonne vibe", "Assure en classe"]
+            }
+        };
+
+        const horoscopesCours = [
+            "Mercure est rétrograde dans ta trousse : ton stylo va disparaître pile au moment où un truc important est noté. ✏️🪐",
+            "Les astres prévoient une envie soudaine de fixer le plafond pendant 10 minutes en plein cours. 🌀",
+            "Jupiter t'envoie une protection : tu vas capter un truc du premier coup mais oublier comment tu l'as fait 5 minutes après. 🎲",
+            "Alignement des planètes : la sonnerie va te sembler trois fois plus longue que d'habitude. ⏰",
+            "Prédiction astrale : tu vas avoir l'air ultra concentrée alors que tu penses juste à ce que tu vas manger après. 🍽️✨",
+            "Vénus te conseille de garder un mendiant de secours : apparemment ça aide à survivre aux dernières heures de cours. 🍫"
+        ];
+
+        const questionsMerite = [
+            {
+                q: "1. Est-ce que tu as survécu à ton année de cours de 2026 jusqu'ici sans trop râler ?",
+                options: [
+                    { label: "À peu près 😅", points: 2, note: "Honnêteté validée !" },
+                    { label: "J'ai tout géré 😎", points: 2, note: "Solide !" },
+                    { label: "J'ai râlé souvent 🙄", points: 1, note: "Classique, on pardonne." }
+                ]
+            },
+            {
+                q: "2. Tu partages tes affaires ou tu gardes tout pour toi ?",
+                options: [
+                    { label: "Je prête volontiers", points: 2, note: "Bon point karma !" },
+                    { label: "Ça dépend 👀", points: 1, note: "Stratégique." },
+                    { label: "C'est à moi, touche pas", points: 0, note: "Limite sur le mérite..." }
+                ]
+            },
+            {
+                q: "3. Face à un mendiant au chocolat, quelle est ta stratégie ?",
+                options: [
+                    { label: "Le savourer tranquillement", points: 2, note: "Classe et maîtrise." },
+                    { label: "Tout avaler vite 🍫", points: 1, note: "Efficace mais rapide !" },
+                    { label: "En donner un peu", points: 2, note: "Générosité validée." }
+                ]
+            },
+            {
+                q: "4. Tu te sens comment à l'idée de passer le bac de français en fin d'année ?",
+                options: [
+                    { label: "Plutôt confiante 💪", points: 2, note: "Bonne mentalité, ça va le faire !" },
+                    { label: "Moyennement confiante 🤔", points: 2, note: "Normal, il reste du temps pour se préparer." },
+                    { label: "Pas du tout confiante 😅", points: 1, note: "Un peu de chocolat pour le moral !" }
+                ]
+            },
+            {
+                q: "5. Est-ce que tu arrives à rester réveillée en fin de journée de cours ?",
+                options: [
+                    { label: "Oui, tranquille", points: 2, note: "Respect." },
+                    { label: "Les yeux ouverts mais en veille 😴", points: 2, note: "Très réaliste." },
+                    { label: "Non, mode sommeil", points: 1, note: "Les chocolats vont aider." }
+                ]
+            },
+            {
+                q: "6. Tu préfères les cadeaux surprises ou savoir à l'avance ?",
+                options: [
+                    { label: "Les surprises 🎁", points: 2, note: "Pile dans l'esprit du Secret Santa !" },
+                    { label: "Un petit indice quand même", points: 1, note: "Curiosité légitime." }
+                ]
+            },
+            {
+                q: "7. Dernière question : plutôt team pulls de Noël kitsch ou team ambiance festive tranquille ?",
+                options: [
+                    { label: "Pulls de Noël à fond 🎄", points: 2, note: "Esprit des fêtes validé !" },
+                    { label: "Ambiance tranquille ✨", points: 2, note: "Super cool aussi !" },
+                    { label: "Un peu des deux 😊", points: 2, note: "Le meilleur équilibre." }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 👆 FIN DE LA ZONE À PERSONNALISER 👆
+        // ==========================================
+
+        document.getElementById("prenom-titre").innerText = prenom;
+
+        // 0. Gestion de la vraie musique MP3 (musique.mp3)
+        let musicPlaying = false;
+
+        function toggleMusic() {
+            const btn = document.getElementById("music-btn");
+            const audio = document.getElementById("bg-audio");
+            audio.volume = 0.35; // Volume modéré pour rester agréable en arrière-plan
+
+            if (!musicPlaying) {
+                audio.play().then(() => {
+                    musicPlaying = true;
+                    btn.innerText = "🔇 Couper la musique de Noël";
+                }).catch(() => {
+                    alert("N'oublie pas de glisser ton fichier 'musique.mp3' dans le même dossier que index.html !");
+                });
+            } else {
+                audio.pause();
+                musicPlaying = false;
+                btn.innerText = "🎵 Lancer la musique de Noël";
+            }
+        }
+
+        // 1. Bouton "Non" : reste toujours à l'intérieur de sa zone (.trap-arena)
+        function fuir() {
+            const btnNo = document.getElementById("btn-no");
+            const btnYes = document.getElementById("btn-yes");
+            const arena = document.getElementById("trap-arena");
+
+            // Retire le centrage CSS initial dès son premier déplacement
+            btnNo.style.transform = "none";
+
+            const arenaWidth = arena.clientWidth;
+            const arenaHeight = arena.clientHeight;
+            const noWidth = btnNo.offsetWidth || 105;
+            const noHeight = btnNo.offsetHeight || 42;
+
+            const maxLeft = Math.max(8, arenaWidth - noWidth - 8);
+            const maxTop = Math.max(8, arenaHeight - noHeight - 8);
+
+            const yesLeft = btnYes.offsetLeft - (btnYes.offsetWidth / 2);
+            const yesTop = btnYes.offsetTop;
+            const yesWidth = btnYes.offsetWidth;
+            const yesHeight = btnYes.offsetHeight;
+
+            const currentLeft = btnNo.offsetLeft;
+            const currentTop = btnNo.offsetTop;
+
+            let bestLeft = maxLeft;
+            let bestTop = 10;
+
+            for (let i = 0; i < 25; i++) {
+                const candLeft = Math.floor(8 + Math.random() * Math.max(1, maxLeft - 8));
+                const candTop = Math.floor(8 + Math.random() * Math.max(1, maxTop - 8));
+
+                const movedEnough = Math.hypot(candLeft - currentLeft, candTop - currentTop) > 40;
+                if (movedEnough) {
+                    bestLeft = candLeft;
+                    bestTop = candTop;
+                    break;
+                }
+            }
+
+            // Passe derrière le bouton "Oui" s'il croise sa zone
+            const overlapsYes =
+                bestLeft < yesLeft + yesWidth &&
+                bestLeft + noWidth > yesLeft &&
+                bestTop < yesTop + yesHeight &&
+                bestTop + noHeight > yesTop;
+
+            btnNo.style.zIndex = overlapsYes ? "10" : "20";
+            btnNo.style.left = bestLeft + "px";
+            btnNo.style.top = bestTop + "px";
+        }
+
+        function direOui() {
+            document.getElementById("reponse-piege").innerText = "Parfait, le bouton Non avait déjà compris que c'était inutile 😎🎉";
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        }
+
+        // 2. Compliments avec compliment spécial garanti dans les 3 premiers clics + historique des 3 derniers
+        let nbClicsCompliments = 0;
+        let specialDejaVu = false;
+        let dernierCompliment1 = -1;
+        let dernierCompliment2 = -1;
+        let dernierCompliment3 = -1;
+
+        function estDansHistorique3(idx) {
+            return idx === dernierCompliment1 || idx === dernierCompliment2 || idx === dernierCompliment3;
+        }
+
+        function enregistrerHistorique3(idx) {
+            dernierCompliment3 = dernierCompliment2;
+            dernierCompliment2 = dernierCompliment1;
+            dernierCompliment1 = idx;
+        }
+
+        function genererCompliment() {
+            nbClicsCompliments++;
+            let index = -1;
+
+            if (!specialDejaVu && nbClicsCompliments === 3 && complimentsSpeciaux.length > 0) {
+                const specialChoisi = complimentsSpeciaux[Math.floor(Math.random() * complimentsSpeciaux.length)];
+                index = compliments.indexOf(specialChoisi);
+            } else {
+                index = Math.floor(Math.random() * compliments.length);
+                let essais = 0;
+                while (compliments.length > 3 && estDansHistorique3(index) && essais < 30) {
+                    index = Math.floor(Math.random() * compliments.length);
+                    essais++;
+                }
+            }
+
+            if (index >= 0 && index < complimentsSpeciaux.length) {
+                specialDejaVu = true;
+            }
+
+            enregistrerHistorique3(index);
+            document.getElementById("texte-aleatoire").innerHTML = `💬 <em>« ${compliments[index]} »</em>`;
+        }
+
+        // Acrostiche E-M-M-A : 50 % mots courts / 50 % phrases, avec uniquement la 1re lettre en gras
+        function formaterAcrosticheLigne(texte, lettreAttendue) {
+            if (!texte) return "";
+            const propre = texte.trim();
+            const premiere = propre.charAt(0).toUpperCase();
+            const reste = propre.slice(1);
+            const lettreFinale = (lettreAttendue && premiere !== lettreAttendue.toUpperCase())
+                ? lettreAttendue.toUpperCase()
+                : premiere;
+            return `<strong>${lettreFinale}</strong>${reste}`;
+        }
+
+        function piocherExpression(lettre, dejaPris) {
+            const groupe = lettresAcrostiche[lettre];
+            if (!groupe) return `<strong>${lettre}</strong>`;
+
+            const choisirMotCourt = Math.random() < 0.5;
+            const listePrioritaire = choisirMotCourt ? groupe.courts : groupe.phrases;
+            const listeSecours = choisirMotCourt ? groupe.phrases : groupe.courts;
+
+            let candidats = listePrioritaire.filter(expr => !dejaPris.includes(expr));
+            if (candidats.length === 0) {
+                candidats = listeSecours.filter(expr => !dejaPris.includes(expr));
+            }
+            if (candidats.length === 0) {
+                candidats = [...groupe.courts, ...groupe.phrases];
+            }
+
+            const choisie = candidats[Math.floor(Math.random() * candidats.length)];
+            dejaPris.push(choisie);
+            return formaterAcrosticheLigne(choisie, lettre);
+        }
+
+        function genererAcrostiche() {
+            const dejaPris = [];
+            const lettres = prenom.toUpperCase().split("");
+
+            const lignes = lettres.map(l => piocherExpression(l, dejaPris));
+            document.getElementById("texte-aleatoire").innerHTML = lignes.join("<br>");
+        }
+
+        // 3. Horoscope débile des cours avec signe astrologique
+        let dernierHoroscopeIndex = -1;
+
+        function genererHoroscope() {
+            const signe = document.getElementById("signe-astro").value;
+            let index = Math.floor(Math.random() * horoscopesCours.length);
+            if (horoscopesCours.length > 1 && index === dernierHoroscopeIndex) {
+                index = (index + 1) % horoscopesCours.length;
+            }
+            dernierHoroscopeIndex = index;
+            document.getElementById("horoscope-texte").innerHTML =
+                `<strong>Signe : ${signe}</strong><br>🔮 ${horoscopesCours[index]}`;
+        }
+
+        // 4. Quiz "As-tu vraiment mérité cette boîte ?" (2026 + Bac de français)
+        let indexQuestion = 0;
+        let scoreMerite = 0;
+
+        function afficherQuestion() {
+            const prog = document.getElementById("quiz-progression");
+            const qEl = document.getElementById("quiz-question");
+            const bEl = document.getElementById("quiz-boutons");
+
+            if (indexQuestion < questionsMerite.length) {
+                const item = questionsMerite[indexQuestion];
+                prog.innerText = `Question ${indexQuestion + 1} / ${questionsMerite.length}`;
+                qEl.innerText = item.q;
+                bEl.innerHTML = "";
+
+                item.options.forEach(opt => {
+                    const btn = document.createElement("button");
+                    btn.className = "btn-small btn-gold";
+                    btn.innerText = opt.label;
+                    btn.onclick = () => choisirReponseMerite(opt.points, opt.note);
+                    bEl.appendChild(btn);
+                });
+            } else {
+                const maxPoints = questionsMerite.length * 2;
+                prog.innerText = "Résultat final";
+                qEl.innerText = `Score de mérite : ${scoreMerite} / ${maxPoints}`;
+
+                let verdict = "";
+                if (scoreMerite >= 10) {
+                    verdict = "Verdict : Mendiants 100 % mérités pour cette fin d'année 2026, régale-toi sans culpabiliser ! 🍫🎉";
+                    confetti({ particleCount: 70, spread: 60 });
+                } else if (scoreMerite >= 7) {
+                    verdict = "Verdict : Validé avec mention ! Tu as bien droit à tes chocolats. 😋";
+                } else {
+                    verdict = "Verdict : Le jury hésite un peu... mais bon, c'est Noël, profite des chocolats quand même ! 😂";
+                }
+
+                document.getElementById("quiz-feedback").innerText = verdict;
+                bEl.innerHTML = `<button class="btn-small btn-green" onclick="resetQuizMerite()">Refaire le quiz</button>`;
+            }
+        }
+
+        function choisirReponseMerite(points, note) {
+            scoreMerite += points;
+            document.getElementById("quiz-feedback").innerText = note;
+            indexQuestion++;
+            afficherQuestion();
+        }
+
+        function resetQuizMerite() {
+            indexQuestion = 0;
+            scoreMerite = 0;
+            document.getElementById("quiz-feedback").innerText = "";
+            afficherQuestion();
+        }
+
+        afficherQuestion();
+
+        // 5. Mini-Jeu Attrape les chocolats
+        let score = 0;
+        let tempsRestant = 15;
+        let jeuEnCours = false;
+        let intervalleChoco;
+        let intervalleTemps;
+
+        function lancerJeu() {
+            if (jeuEnCours) return;
+            jeuEnCours = true;
+            score = 0;
+            tempsRestant = 15;
+            document.getElementById("score").innerText = score;
+            document.getElementById("timer").innerText = tempsRestant;
+            document.getElementById("start-game-btn").disabled = true;
+            const gameArea = document.getElementById("game-area");
+            gameArea.innerHTML = "";
+
+            intervalleTemps = setInterval(() => {
+                tempsRestant--;
+                document.getElementById("timer").innerText = tempsRestant;
+                if (tempsRestant <= 0) finDuJeu();
+            }, 1000);
+
+            intervalleChoco = setInterval(() => {
+                creerChocolat();
+            }, 550);
+        }
+
+        function creerChocolat() {
+            const gameArea = document.getElementById("game-area");
+            const choco = document.createElement("div");
+            choco.innerText = "🍫";
+            choco.classList.add("choco-target");
+
+            const maxLeft = gameArea.clientWidth - 40;
+            choco.style.left = Math.floor(Math.random() * maxLeft) + "px";
+            choco.style.animationDuration = (Math.random() * 1.4 + 1.5) + "s";
+
+            choco.onpointerdown = function() {
+                score++;
+                document.getElementById("score").innerText = score;
+                choco.remove();
+            };
+
+            gameArea.appendChild(choco);
+            setTimeout(() => { if (choco.parentNode) choco.remove(); }, 3000);
+        }
+
+        function finDuJeu() {
+            jeuEnCours = false;
+            clearInterval(intervalleTemps);
+            clearInterval(intervalleChoco);
+            document.getElementById("start-game-btn").disabled = false;
+            document.getElementById("game-area").innerHTML = `<h3 style="margin-top:90px;">Terminé ! Score : ${score} chocolats 🍫</h3>`;
+            if (score >= 10) confetti({ particleCount: 80, spread: 60 });
+        }
+
+        // 6. Neige
+        setInterval(() => {
+            const flake = document.createElement("div");
+            flake.classList.add("snowflake");
+            flake.innerText = "❄";
+            flake.style.left = Math.random() * 100 + "vw";
+            flake.style.animationDuration = (Math.random() * 3 + 4) + "s";
+            flake.style.opacity = Math.random();
+            document.body.appendChild(flake);
+            setTimeout(() => flake.remove(), 7000);
+        }, 300);
+
+        // 7. Rennes plus grands, bonds plus propres et hauteurs variées sur l'écran
+let derniereHauteurVh = null;
+
+function lancerRenne() {
+    const wrapper = document.createElement("div");
+    wrapper.classList.add("reindeer-move");
+
+    // Choisit une hauteur vraiment différente du renne précédent (entre 12% et 82% de l'écran)
+    let hauteurVh = Math.floor(Math.random() * 70) + 12;
+    if (derniereHauteurVh !== null && Math.abs(hauteurVh - derniereHauteurVh) < 18) {
+        hauteurVh = ((hauteurVh + 32 - 12) % 70) + 12;
+    }
+    derniereHauteurVh = hauteurVh;
+    wrapper.style.top = hauteurVh + "vh";
+
+    const duree = Math.random() * 4 + 7.5; // entre 7.5 et 11.5 secondes
+    wrapper.style.animationDuration = duree + "s";
+
+    const renne = document.createElement("div");
+    renne.classList.add("reindeer-hop");
+    renne.innerText = Math.random() < 0.35 ? "🦌🛷" : "🦌";
+    renne.style.animationDuration = (Math.random() * 0.18 + 0.62) + "s";
+
+    wrapper.appendChild(renne);
+    document.body.appendChild(wrapper);
+
+    setTimeout(() => {
+        if (wrapper.parentNode) wrapper.remove();
+    }, duree * 1000 + 600);
+}
+
+setTimeout(lancerRenne, 1500);
+setTimeout(lancerRenne, 5500); // Un 2e renne arrive un peu après à une autre hauteur
+setInterval(lancerRenne, 9500);
+    </script>
+</body>
+</html>
