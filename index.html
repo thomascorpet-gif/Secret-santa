@@ -232,10 +232,10 @@
         <h2>Test de réflexes 🎯</h2>
         <p>Est-ce que tu sais cliquer sur un bouton&nbsp;?</p>
         <div class="trap-arena" id="trap-arena">
-            <button class="btn-green" id="btn-yes"
-                    onmouseenter="esquiverOui()"
-                    onpointerdown="attraperOui()"
-                    onclick="attraperOui()">Oui&nbsp;! 😎</button>
+           <button class="btn-green" id="btn-yes"
+                    onpointerenter="gererSurvolOui(event)"
+                    onpointerdown="gererToucheOui(event)"
+                    onclick="gererClicOui(event)">Oui&nbsp;! 😎</button>    
             <button id="btn-no" onclick="direNonBouton()">Non 😅</button>
         </div>
         <p id="reponse-piege" style="font-weight: bold; color: #7bed9f; min-height: 24px;"></p>
@@ -448,12 +448,17 @@ const questionsNoel = [
             }
         }
 
-        // 1. Mini-défi "Est-ce que tu sais cliquer sur un bouton ?" (le bouton "Oui" bouge)
+       // 1. Mini-défi "Est-ce que tu sais cliquer sur un bouton ?" (compatible mobile + PC)
         let esquivesOui = 0;
+        const maxEsquivesOui = 5;
+        let dernierMomentEsquive = 0;
 
-        function esquiverOui() {
-            // Il esquive les 5 premières fois, puis se laisse attraper !
-            if (esquivesOui >= 5) return;
+        function deplacerBoutonOui() {
+            const maintenant = Date.now();
+            // Évite un double déclenchement simultané (ex: pointerenter + pointerdown)
+            if (maintenant - dernierMomentEsquive < 180) return;
+            dernierMomentEsquive = maintenant;
+
             esquivesOui++;
 
             const btnYes = document.getElementById("btn-yes");
@@ -488,11 +493,36 @@ const questionsNoel = [
 
             btnYes.style.left = bestLeft + "px";
             btnYes.style.top = bestTop + "px";
-            document.getElementById("reponse-piege").innerText = "Presque\u00A0! Essaie encore 👀";
+
+            if (esquivesOui < maxEsquivesOui) {
+                document.getElementById("reponse-piege").innerText = `Raté\u00A0! Il a esquivé (${esquivesOui}/${maxEsquivesOui}) 👀`;
+            } else {
+                document.getElementById("reponse-piege").innerText = "Ok, il est fatigué, tu peux l'attraper maintenant\u00A0! 😅";
+            }
         }
 
-        function attraperOui() {
-            esquivesOui = 5;
+        // Sur PC : fuit dès que la souris passe dessus
+        function gererSurvolOui(e) {
+            if (e.pointerType === "mouse" && esquivesOui < maxEsquivesOui) {
+                deplacerBoutonOui();
+            }
+        }
+
+        // Sur téléphone / tactile : fuit dès que le doigt touche le bouton
+        function gererToucheOui(e) {
+            if (esquivesOui < maxEsquivesOui) {
+                e.preventDefault();
+                deplacerBoutonOui();
+            }
+        }
+
+        // Validation finale une fois les 5 esquives passées
+        function gererClicOui(e) {
+            if (esquivesOui < maxEsquivesOui) {
+                e.preventDefault();
+                deplacerBoutonOui();
+                return;
+            }
             document.getElementById("reponse-piege").innerText = "Bien joué, tu l'as eu\u00A0! Réflexes validés 🎯🎉";
             confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
         }
